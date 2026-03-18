@@ -1,0 +1,20 @@
+# 关闭确认提示
+set confirm off
+
+# 1. 修改架构为 ARM64
+set architecture aarch64
+
+# 2. 连接 QEMU (确保 QEMU 启动时带了 -s -S 参数)
+target remote 127.0.0.1:1234
+
+# 3. 加载符号表
+symbol-file kernel/kernel
+
+# 4. 显示下一行汇编
+set disassemble-next-line auto
+
+# 5. 删除 RISC-V 特有的压缩断点设置 (ARM64 不需要这个)
+# set riscv use-compressed-breakpoints yes
+
+# 打印当前执行环境信息
+echo \n--- GDB Ready for ARM64 (Scheme B) ---\n
