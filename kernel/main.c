@@ -21,8 +21,12 @@ main()
     kinit();         // physical page allocator
     kvminit();
     kvminithart();   // turn on paging
+    procinit();
+    trapinit();
+    trapinithart();
+    userinit();
     printf("Finish!\n");
-    while(1);
+    // while(1);
     // early_puts("main!\n");
     // return;
     // while(1);
@@ -59,5 +63,5 @@ main()
     // plicinithart();   // ask PLIC for device interrupts
   }
 
-  // scheduler();        
+  scheduler();        
 }

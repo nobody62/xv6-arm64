@@ -26,6 +26,14 @@ r_currentel() {
   return x >> 2;
 }
 
+static inline uint64
+r_spsr_el1()
+{
+  uint64 x;
+  asm volatile("mrs %0, spsr_el1" : "=r" (x));
+  return x;
+}
+
 #define SPSR_MASK_D   (1L << 9)  // Debug exception mask
 #define SPSR_MASK_A   (1L << 8)  // SError interrupt mask
 #define SPSR_MASK_I   (1L << 7)  // IRQ interrupt mask
@@ -36,6 +44,28 @@ r_daif()
 {
   uint64 x;
   asm volatile("mrs %0, daif" : "=r" (x));
+  return x;
+}
+
+static inline void
+w_vbar_el1(uint64 x)
+{
+  asm volatile("msr vbar_el1, %0" : : "r" (x));
+}
+
+static inline uint64
+r_elr_el1()
+{
+  uint64 x;
+  asm volatile("mrs %0, elr_el1" : "=r" (x));
+  return x;
+}
+
+static inline uint64
+r_esr_el1()
+{
+  uint64 x;
+  asm volatile("mrs %0, esr_el1" : "=r" (x));
   return x;
 }
 
@@ -113,6 +143,7 @@ typedef uint64 *pagetable_t; // 512 PTEs
 #define PGROUNDDOWN(a) (((a)) & ~(PGSIZE-1))
 
 #define PTE_V     (1L << 0)
+#define PTE_U     (1L << 6)
 #define PTE_PAGE  (1L << 1)
 #define PTE_AF    (1L << 10)
 #define PTE_NM    (1L << 2) // Normal Memory (MAIR Index 1)

@@ -15,20 +15,9 @@ OBJS = \
   $K/main.o \
   $K/proc.o \
   $K/vm.o \
-#   $K/console.o \
-#   $K/printf.o \
-#   $K/uart.o \
-#   $K/kalloc.o \
-#   $K/spinlock.o \
-#   $K/string.o \
-#   $K/main.o \
-#   $K/vm.o \
-#   $K/proc.o \
-#   $K/swtch.o \
-#   $K/trap.o \
-#   $K/syscall.o \
-#   $K/sysproc.o \
-#   $K/kernelvec.o
+  $K/trap.o \
+  $K/swtch.o \
+  $K/vector.o
 
 TOOLPREFIX = aarch64-linux-gnu-
 

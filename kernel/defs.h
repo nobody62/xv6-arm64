@@ -197,3 +197,8 @@ extern volatile uint64 uart_base;
 
 void*           kvalloc(void);
 void            kvfree(void *va);
+
+// vector.S
+void            uservec(void);
+void            userret(void);
+void            usertrapret(uint64);

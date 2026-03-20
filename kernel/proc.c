@@ -15,7 +15,7 @@ struct proc *initproc;
 int nextpid = 1;
 struct spinlock pid_lock;
 
-// extern void forkret(void);
+void forkret(void);
 // static void freeproc(struct proc *p);
 
 struct spinlock wait_lock;
@@ -51,7 +51,7 @@ proc_mapstacks(pagetable_t kpgtbl)
     kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, K_DATA);
   }
 }
-#if 0
+
 void
 procinit(void)
 {
@@ -100,13 +100,41 @@ proc_pagetable(struct proc *p)
     return 0;
 
   // map the trapframe page
-  if(mappages(pagetable, P2V(TRAPFRAME), PGSIZE,
-              (uint64)(p->trapframe), K_DATA) < 0){
-    uvmfree(pagetable, 0);
-    return 0;
-  }
+  // if(mappages(pagetable, P2V(TRAPFRAME), PGSIZE,
+  //             (uint64)(p->trapframe), K_DATA) < 0){
+  //   uvmfree(pagetable, 0);
+  //   return 0;
+  // }
 
   return pagetable;
+}
+
+void
+proc_freepagetable(pagetable_t pagetable, uint64 sz)
+{
+  uvmfree(pagetable, sz);
+}
+
+// free a proc structure and the data hanging from it,
+// including user pages.
+// p->lock must be held.
+static void
+freeproc(struct proc *p)
+{
+  // if(p->trapframe)
+  //   kfree((void*)p->trapframe);
+  p->trapframe = 0;
+  if(p->pagetable)
+    proc_freepagetable(p->pagetable, p->sz);
+  p->pagetable = 0;
+  p->sz = 0;
+  p->pid = 0;
+  p->parent = 0;
+  p->name[0] = 0;
+  p->chan = 0;
+  p->killed = 0;
+  p->xstate = 0;
+  p->state = UNUSED;
 }
 
 static struct proc*
@@ -129,11 +157,15 @@ found:
   p->state = USED;
 
   // Allocate a trapframe page.
-  if((p->trapframe = (struct trapframe *)kalloc()) == 0){
-    freeproc(p);
-    release(&p->lock);
-    return 0;
-  }
+  // if((p->trapframe = (struct trapframe *)kalloc()) == 0){
+  //   freeproc(p);
+  //   release(&p->lock);
+  //   return 0;
+  // }
+
+  uint64 sp = p->kstack + PGSIZE;
+  sp -= sizeof(struct trapframe);
+  p->trapframe = (struct trapframe*)sp;
 
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
@@ -146,11 +178,114 @@ found:
   // Set up new context to start executing at forkret,
   // which returns to user space.
   memset(&p->context, 0, sizeof(p->context));
-  p->context.ra = (uint64)forkret;
-  p->context.sp = p->kstack + PGSIZE;
+  p->context.lr = (uint64)forkret;
+  p->context.sp = sp;
 
   return p;
 }
 
+// Set up first user process.
+void
+userinit(void)
+{
+  struct proc *p;
 
-#endif
+  p = allocproc();
+  initproc = p;
+  
+  // p->cwd = namei("/");
+  p->cwd = 0;
+
+  p->state = RUNNABLE;
+
+  release(&p->lock);
+}
+
+// Per-CPU process scheduler.
+// Each CPU calls scheduler() after setting itself up.
+// Scheduler never returns.  It loops, doing:
+//  - choose a process to run.
+//  - swtch to start running that process.
+//  - eventually that process transfers control
+//    via swtch back to the scheduler.
+void
+scheduler(void)
+{
+  struct proc *p;
+  struct cpu *c = mycpu();
+
+  c->proc = 0;
+  for(;;){
+    // The most recent process to run may have had interrupts
+    // turned off; enable them to avoid a deadlock if all
+    // processes are waiting. Then turn them back off
+    // to avoid a possible race between an interrupt
+    // and wfi.
+    intr_on();
+    intr_off();
+
+    int found = 0;
+    for(p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+      if(p->state == RUNNABLE) {
+        // Switch to chosen process.  It is the process's job
+        // to release its lock and then reacquire it
+        // before jumping back to us.
+        p->state = RUNNING;
+        c->proc = p;
+        swtch(&c->context, &p->context);
+
+        // Process is done running for now.
+        // It should have changed its p->state before coming back.
+        c->proc = 0;
+        found = 1;
+      }
+      release(&p->lock);
+    }
+    if(found == 0) {
+      // nothing to run; stop running on this core until an interrupt.
+      // asm volatile("wfi");
+      panic("found == 0");
+    }
+  }
+}
+
+// A fork child's very first scheduling by scheduler()
+// will swtch to forkret.
+void
+forkret(void)
+{
+  // extern char userret[];
+  static int first = 1;
+  struct proc *p = myproc();
+
+  // Still holding p->lock from scheduler.
+  release(&p->lock);
+
+  if (first) {
+    // File system initialization must be run in the context of a
+    // regular process (e.g., because it calls sleep), and thus cannot
+    // be run from main().
+    // fsinit(ROOTDEV);
+
+    first = 0;
+    // ensure other cores see first=0.
+    __sync_synchronize();
+
+    // We can invoke kexec() now that file system is initialized.
+    // Put the return value (argc) of kexec into a0.
+    // p->trapframe->x0 = kexec("/init", (char *[]){ "/init", 0 });
+    p->trapframe->x0 = 0;
+    if (p->trapframe->x0 == -1) {
+      panic("exec");
+    }
+  }
+
+  usertrapret((uint64)p->trapframe);
+  // return to user space, mimicing usertrap()'s return.
+  // prepare_return();
+  // uint64 satp = MAKE_SATP(p->pagetable);
+  // uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
+  // ((void (*)(uint64))trampoline_userret)(satp);
+}
+
