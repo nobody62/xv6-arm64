@@ -28,6 +28,28 @@ walk(pagetable_t pagetable, uint64 va, int alloc)
     if(*pte & PTE_V) {
       pagetable = (pagetable_t)PTE2PA(*pte);
     } else {
+      if(!alloc || (pagetable = (pde_t*)kvalloc()) == 0){
+        return 0;
+      }
+        
+      memset(pagetable, 0, PGSIZE);
+      *pte = PA2PTE(V2P(pagetable)) | PTE_V | PTE_PAGE;
+    }
+  }
+  return &pagetable[PX(0, va)];
+}
+
+pte_t*
+walk1(pagetable_t pagetable, uint64 va, int alloc)
+{
+  if((va & VAMASK) >= MAXVA)
+    panic("walk");
+
+  for(int level = 2; level > 0; level--) {
+    pte_t *pte = &pagetable[PX(level, va)];
+    if(*pte & PTE_V) {
+      pagetable = (pagetable_t)PTE2PA(*pte);
+    } else {
       if(!alloc || (pagetable = (pde_t*)kalloc()) == 0){
         return 0;
       }
@@ -94,10 +116,42 @@ mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 perm)
   return 0;
 }
 
+int
+mappages1(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 perm)
+{
+  uint64 a, last;
+  pte_t *pte;
+
+  if((va % PGSIZE) != 0)
+    panic("mappages: va not aligned");
+
+  if((size % PGSIZE) != 0)
+    panic("mappages: size not aligned");
+
+  if(size == 0)
+    panic("mappages: size");
+  
+  a = va;
+  last = va + size - PGSIZE;
+  for(;;){
+    if((pte = walk1(pagetable, a, 1)) == 0)
+      return -1;
+    // pte = walk(pagetable, a, 1);
+    if(*pte & PTE_V)
+      panic("mappages: remap");
+    *pte = PA2PTE(pa) | perm | PTE_V | PTE_PAGE | PTE_AF;
+    if(a == last)
+      break;
+    a += PGSIZE;
+    pa += PGSIZE;
+  }
+  return 0;
+}
+
 void
 kvmmap(pagetable_t kpgtbl, uint64 va, uint64 pa, uint64 sz, uint64 perm)
 {
-  if(mappages(kpgtbl, va, sz, pa, perm) != 0)
+  if(mappages1(kpgtbl, va, sz, pa, perm) != 0)
     panic("kvmmap");
 }
 
@@ -354,6 +408,21 @@ uvmclear(pagetable_t pagetable, uint64 va)
   if(pte == 0)
     panic("uvmclear");
   *pte &= ~PTE_U;
+}
+
+void
+uvminit(pagetable_t pagetable, char* src, uint64 sz)
+{
+  if(sz > PGSIZE)
+    panic("inituvm: more than a page");
+  char* mem = kvalloc();
+  if(mem == 0)
+    panic("inituvm: kalloc");
+  memset(mem, 0, PGSIZE);
+
+  if(mappages(pagetable, 0, PGSIZE, V2P((uint64)mem), AP_U_RW|PTE_U) < 0)
+    panic("inituvm: mappages");
+  memmove(mem, src, sz);
 }
 
 int

@@ -17,7 +17,8 @@ OBJS = \
   $K/vm.o \
   $K/trap.o \
   $K/swtch.o \
-  $K/vector.o
+  $K/vector.o \
+  $K/initcode.o
 
 TOOLPREFIX = aarch64-linux-gnu-
 
@@ -55,6 +56,17 @@ $K/kernel: $(OBJS) $K/kernel.ld
 $K/%.o: $K/%.S
 	$(CC) -march=armv8-a -g -c -o $@ $<
 
+# 1. 直接编译成 .o（包含机器码，但也有 ELF 头）
+$K/initcode.o_raw: $K/initcode.S
+	$(CC) -march=armv8-a -c $K/initcode.S -o $K/initcode.o_raw
+
+# 2. 绕过 ld，直接用 objcopy 把 .text 段（那12字节）抠出来
+$K/initcode: $K/initcode.o_raw
+	$(OBJCOPY) -S -O binary -j .text $K/initcode.o_raw $K/initcode
+
+# 3. 包装回内核可见的 .o
+$K/initcode.o: $K/initcode
+	cd $K && $(OBJCOPY) -I binary -O elf64-littleaarch64 -B aarch64 initcode initcode.o
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
 # details:
@@ -65,7 +77,7 @@ $K/%.o: $K/%.S
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
-	*/*.o */*.d */*.asm */*.sym \
+	*/*.o */*.d */*.asm */*.sym */initcode */initcode.o* \
 	$K/kernel fs.img \
 	mkfs/mkfs .gdbinit \
         $U/usys.S \

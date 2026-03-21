@@ -20,6 +20,9 @@ void forkret(void);
 
 struct spinlock wait_lock;
 
+extern char _binary_initcode_start[];
+extern char _binary_initcode_size[];
+
 int
 cpuid()
 {
@@ -166,6 +169,7 @@ found:
   uint64 sp = p->kstack + PGSIZE;
   sp -= sizeof(struct trapframe);
   p->trapframe = (struct trapframe*)sp;
+  memset(p->trapframe, 0, sizeof(struct trapframe));
 
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
@@ -192,10 +196,19 @@ userinit(void)
 
   p = allocproc();
   initproc = p;
+
+  uvminit(p->pagetable, _binary_initcode_start, PGSIZE);
   
+  p->trapframe->elr_el1 = 0;
+  p->trapframe->sp_el0 = PGSIZE;
+  p->trapframe->spsr_el1 = 0;
+  p->trapframe->x30 = 0;
+
+  strncpy(p->name, "initproc", sizeof(p->name));
+
+  printf("Proc[%d] : %s : Pagetable : %p\n", p->pid, p->name, p->pagetable);
   // p->cwd = namei("/");
   p->cwd = 0;
-
   p->state = RUNNABLE;
 
   release(&p->lock);
@@ -233,6 +246,8 @@ scheduler(void)
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
+
+        w_ttbr0_el1(V2P((uint64)p->pagetable));
         swtch(&c->context, &p->context);
 
         // Process is done running for now.

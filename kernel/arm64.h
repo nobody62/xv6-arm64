@@ -164,6 +164,7 @@ typedef uint64 *pagetable_t; // 512 PTEs
 #define U_PAGE  (PTE_V | PTE_PAGE | PTE_AF | PTE_NM | AP_U_RO | PTE_PXN)
 
 #define PTE_PA_MASK  0x0000FFFFFFFFF000ULL
+// #define PTE_PA_MASK     0x7FFFFF0000ULL
 #define PA2PTE(pa)   ((uint64)(pa) & PTE_PA_MASK)
 #define PTE2PA(pte)  ((uint64)(pte) & PTE_PA_MASK)
 #define PTE_FLAGS(pte) ((pte) & ~PTE_PA_MASK)
