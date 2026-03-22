@@ -11,6 +11,7 @@ OBJS = \
   $K/test_uart.o \
   $K/kalloc.o \
   $K/spinlock.o \
+  $K/sleeplock.o \
   $K/string.o \
   $K/main.o \
   $K/proc.o \
@@ -18,7 +19,14 @@ OBJS = \
   $K/trap.o \
   $K/swtch.o \
   $K/vector.o \
-  $K/initcode.o
+  $K/initcode.o \
+  $K/timer.o \
+  $K/gicv2.o \
+  $K/virtio_disk.o \
+  $K/bio.o \
+  $K/log.o \
+  $K/fs.o \
+  $K/exec.o
 
 TOOLPREFIX = aarch64-linux-gnu-
 
@@ -67,11 +75,29 @@ $K/initcode: $K/initcode.o_raw
 # 3. 包装回内核可见的 .o
 $K/initcode.o: $K/initcode
 	cd $K && $(OBJCOPY) -I binary -O elf64-littleaarch64 -B aarch64 initcode initcode.o
+
+# ULIB = $U/printf.o
+
+# _%: %.o $(ULIB) $U/user.ld
+_%: %.o $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $@ $< $(ULIB)
+	$(OBJDUMP) -S $@ > $*.asm
+	$(OBJDUMP) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*.sym
+
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
 # details:
 # http://www.gnu.org/software/make/manual/html_node/Chained-Rules.html
 .PRECIOUS: %.o
+
+UPROGS=\
+				$U/_test \
+
+mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
+	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs mkfs/mkfs.c
+
+fs.img: mkfs/mkfs README $(UPROGS)                                                                                                  
+	mkfs/mkfs fs.img README $(UPROGS)
 
 -include kernel/*.d user/*.d
 
@@ -94,6 +120,10 @@ CPUS := 1
 endif
 
 QEMUOPTS = -machine virt -cpu cortex-a57 -machine type=virt -nographic -smp 1 -m 128M -kernel $K/kernel
+QEMUOPTS += -global virtio-mmio.force-legacy=false
+QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
 # QEMUOPTS += -serial stdio
 # -device loader,file=kernel/kernel,addr=0x40000000 -serial stdio
 qemu: $K/kernel 

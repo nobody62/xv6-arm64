@@ -69,7 +69,7 @@ struct {
 // user write() system calls to the console go here.
 // uses sleep() and UART interrupts.
 //
-#if 0
+
 int
 consolewrite(int user_src, uint64 src, int n)
 {
@@ -196,7 +196,7 @@ consoleintr(int c)
   
   release(&cons.lock);
 }
-#endif
+
 void
 consoleinit(void)
 {

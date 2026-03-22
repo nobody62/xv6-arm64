@@ -118,6 +118,23 @@ isb()
   asm volatile("isb");
 }
 
+// 获取计数器频率 (每秒多少个 tick)
+static inline uint64 r_cntfrq_el0() {
+  uint64 x;
+  asm volatile("mrs %0, cntfrq_el0" : "=r" (x));
+  return x;
+}
+
+// 设置定时器比较值 (什么时候触发中断)
+static inline void w_cntp_tval_el0(uint64 x) {
+  asm volatile("msr cntp_tval_el0, %0" : : "r" (x));
+}
+
+// 控制寄存器 (启用/屏蔽/状态)
+static inline void w_cntp_ctl_el0(uint64 x) {
+  asm volatile("msr cntp_ctl_el0, %0" : : "r" (x));
+}
+
 typedef uint64 pte_t;
 typedef uint64 *pagetable_t; // 512 PTEs
 
@@ -161,9 +178,9 @@ typedef uint64 *pagetable_t; // 512 PTEs
 #define K_DATA    (PTE_V | PTE_PAGE | PTE_AF | AP_K_RW | PTE_PXN | PTE_NM) // kernel data
 #define K_DEVICE  (PTE_V | PTE_PAGE | PTE_AF | AP_K_RW | PTE_PXN | PTE_DV) // io
 
-#define U_PAGE  (PTE_V | PTE_PAGE | PTE_AF | PTE_NM | AP_U_RO | PTE_PXN)
+#define U_PAGE  (PTE_V | PTE_PAGE | PTE_AF | PTE_NM | AP_U_RW | PTE_PXN)
 
-#define PTE_PA_MASK  0x0000FFFFFFFFF000ULL
+#define PTE_PA_MASK  0x0000007FFFFFF000ULL
 // #define PTE_PA_MASK     0x7FFFFF0000ULL
 #define PA2PTE(pa)   ((uint64)(pa) & PTE_PA_MASK)
 #define PTE2PA(pte)  ((uint64)(pte) & PTE_PA_MASK)

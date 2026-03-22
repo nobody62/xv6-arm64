@@ -15,7 +15,7 @@ uint ticks;
 extern char vectors[];
 extern void kernelvec();
 
-// extern int devintr();
+int devintr();
 
 void
 trapinit(void)
@@ -39,15 +39,9 @@ trapinithart(void)
 uint64
 usertrap(struct trapframe* trapframe)
 {
-  // int which_dev = 0;
+  int which_dev = 0;
 
   uint64 spsr = r_spsr_el1();
-  // 检查 M[3:2] 位是否为 0 (EL0)
-  // 如果低 4 位不是 0000，说明不是从用户态来的
-  if((spsr & 0xF) != 0) {
-    printf("spsr = 0x%lx\n", spsr);
-    panic("usertrap: not from user mode");
-  }
 
   // send interrupts and exceptions to kerneltrap(),
   // since we're now in the kernel.
@@ -62,10 +56,18 @@ usertrap(struct trapframe* trapframe)
   uint64 ec = (esr >> 26) & 0x3F;
 
   if(ec == 0x15){
+    // 检查 M[3:2] 位是否为 0 (EL0)
+    // 如果低 4 位不是 0000，说明不是从用户态来的
+    if((spsr & 0xF) != 0) {
+      printf("spsr = 0x%lx\n", spsr);
+      panic("syscall: not from user mode");
+    }
     // system call
     trapframe->elr_el1 += 4;
     panic("syscall!");
-  } else {
+  } else if((which_dev = devintr()) != 0){
+    // ok
+  } else{
     printf("usertrap : %lx\n", ec);
     panic("usertrap");
   }
@@ -144,21 +146,18 @@ kerneltrap()
   w_sepc(sepc);
   w_sstatus(sstatus);
 }
+#endif
 
 void
-clockintr()
+timerintr()
 {
-  if(cpuid() == 0){
-    acquire(&tickslock);
-    ticks++;
-    wakeup(&ticks);
-    release(&tickslock);
-  }
-
-  // ask for the next timer interrupt. this also clears
-  // the interrupt request. 1000000 is about a tenth
-  // of a second.
-  w_stimecmp(r_time() + 1000000);
+  // 重新加载计数值，准备下一次中断
+  w_cntp_tval_el0(r_cntfrq_el0() / 100);
+  
+  acquire(&tickslock);
+  ticks++;
+  wakeup(&ticks);
+  release(&tickslock);
 }
 
 // check if it's an external interrupt or software interrupt,
@@ -166,39 +165,32 @@ clockintr()
 // returns 2 if timer interrupt,
 // 1 if other device,
 // 0 if not recognized.
+
 int
 devintr()
 {
-  uint64 scause = r_scause();
-
-  if(scause == 0x8000000000000009L){
-    // this is a supervisor external interrupt, via PLIC.
-
-    // irq indicates which device interrupted.
-    int irq = plic_claim();
-
-    if(irq == UART0_IRQ){
-      uartintr();
-    } else if(irq == VIRTIO0_IRQ){
-      virtio_disk_intr();
-    } else if(irq){
-      printf("unexpected interrupt irq=%d\n", irq);
-    }
-
-    // the PLIC allows each device to raise at most one
-    // interrupt at a time; tell the PLIC the device is
-    // now allowed to interrupt again.
-    if(irq)
-      plic_complete(irq);
-
-    return 1;
-  } else if(scause == 0x8000000000000005L){
-    // timer interrupt.
-    clockintr();
+  int irq = gicv2_claim();
+  if(irq == TIMER_IRQ){
+    // printf("Timer IRQ: %d\n", irq);
+    timerintr();
+    gicv2_complete(irq);
     return 2;
-  } else {
-    return 0;
+  } else if(irq == UART0_IRQ){
+    // printf("UART0 IRQ: %d\n", irq);
+    uartintr(); // 处理串口输入
+    gicv2_complete(irq);
+    return 1;
+  } else if(irq == VIRTIO0_IRQ){
+    printf("Virtio IRQ: %d\n", irq);
+    virtio_disk_intr(); // 处理磁盘中断
+    gicv2_complete(irq);
+    return 1;
+  } else if(irq != -1){
+    // 收到未知中断
+    printf("Unknown IRQ: %d\n", irq);
+    gicv2_complete(irq);
+    return irq;
   }
-}
 
-#endif
+  return 0;
+}

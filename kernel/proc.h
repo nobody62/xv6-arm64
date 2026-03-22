@@ -6,6 +6,7 @@ struct context {
   // callee-saved
   uint64 x19;
   uint64 x20;
+  uint64 x21;
   uint64 x22;
   uint64 x23;
   uint64 x24;

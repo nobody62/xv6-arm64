@@ -19,7 +19,7 @@ void            bunpin(struct buf*);
 
 // console.c
 void            consoleinit(void);
-// void            consoleintr(int);
+void            consoleintr(int);
 void            consputc(int);
 
 // exec.c
@@ -146,7 +146,7 @@ void            prepare_return(void);
 
 // uart.c
 void            uartinit(void);
-// void            uartintr(void);
+void            uartintr(void);
 void            uartwrite(char [], int);
 void            uartputc_sync(int);
 int             uartgetc(void);
@@ -203,3 +203,12 @@ void            kvfree(void *va);
 void            uservec(void);
 void            userret(void);
 void            usertrapret(uint64);
+
+// timer.c
+void            timerinithart(void);
+
+// gicv2.c
+void            gicv2_init(void);
+void            gicv2_inithart(void);
+int             gicv2_claim(void);
+void            gicv2_complete(int);

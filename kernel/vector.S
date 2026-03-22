@@ -16,8 +16,8 @@ vectors:
     ventry verror
 
     /* --- Case 2: Current EL with SPx (内核态发生的异常/中断) --- */
-    ventry kernelvec       // Synchronous
-    ventry kernelvec       // IRQ
+    ventry uservec       // Synchronous
+    ventry uservec       // IRQ
     ventry verror          // FIQ
     ventry verror          // SError
 

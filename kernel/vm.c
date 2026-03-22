@@ -26,7 +26,7 @@ walk(pagetable_t pagetable, uint64 va, int alloc)
   for(int level = 2; level > 0; level--) {
     pte_t *pte = &pagetable[PX(level, va)];
     if(*pte & PTE_V) {
-      pagetable = (pagetable_t)PTE2PA(*pte);
+      pagetable = (pagetable_t)P2V(PTE2PA(*pte));
     } else {
       if(!alloc || (pagetable = (pde_t*)kvalloc()) == 0){
         return 0;
@@ -167,10 +167,10 @@ kvmmake(void)
   kvmmap(kpgtbl, P2V(UART0), UART0, PGSIZE, K_DEVICE);
 
   // virtio mmio disk interface
-  kvmmap(kpgtbl, P2V(VIRTIO0), VIRTIO0, PGSIZE, K_DEVICE);
+  kvmmap(kpgtbl, VIRTIO0, V2P(VIRTIO0), PGSIZE, K_DEVICE);
 
   // GIC
-  kvmmap(kpgtbl, P2V(GIC_BASE), GIC_BASE, GIC_SIZE, K_DEVICE);
+  kvmmap(kpgtbl, GICD_BASE, V2P(GICD_BASE), GIC_SIZE, K_DEVICE);
 
   // map kernel text executable and read-only.
   uint64 text_sz = V2P((uint64)etext) - KERNBASE;
@@ -489,7 +489,8 @@ copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
 
     pte = walk(pagetable, va0, 0);
     // forbid copyout over read-only user text pages.
-    if((*pte & AP_U_RO) == AP_U_RO)
+    // if((*pte & AP_U_RW) != AP_U_RW)
+    if(*pte & (1 << 7))
       return -1;
       
     n = PGSIZE - (dstva - va0);

@@ -13,10 +13,10 @@ static int loadseg(pde_t *, uint64, struct inode *, uint, uint);
 int flags2perm(int flags)
 {
     int perm = 0;
-    if(flags & 0x1)
-      perm &= ~PTE_UXN;
-    if(flags & 0x2)
-      perm |= AP_U_RW;
+    if((flags & 0x1) == 0)
+      perm |= PTE_UXN;
+    if((flags & 0x2) == 0)
+      perm |= AP_U_RO;
     return perm;
 }
 
@@ -32,7 +32,7 @@ kexec(char *path, char **argv)
   struct elfhdr elf;
   struct inode *ip;
   struct proghdr ph;
-  pagetable_t pagetable = 0, oldpagetable;
+  pagetable_t pagetable = 0;
   struct proc *p = myproc();
 
   begin_op();
@@ -52,7 +52,8 @@ kexec(char *path, char **argv)
   if(elf.magic != ELF_MAGIC)
     goto bad;
 
-  if((pagetable = proc_pagetable(p)) == 0)
+  // if((pagetable = proc_pagetable(p)) == 0)
+  if((pagetable = p->pagetable) == 0)
     goto bad;
 
   // Load program into memory.
@@ -79,7 +80,7 @@ kexec(char *path, char **argv)
   ip = 0;
 
   p = myproc();
-  uint64 oldsz = p->sz;
+  // uint64 oldsz = p->sz;
 
   // Allocate some pages at the next page boundary.
   // Make the first inaccessible as a stack guard.
@@ -128,12 +129,12 @@ kexec(char *path, char **argv)
   safestrcpy(p->name, last, sizeof(p->name));
     
   // Commit to the user image.
-  oldpagetable = p->pagetable;
-  p->pagetable = pagetable;
+  // oldpagetable = p->pagetable;
+  // p->pagetable = pagetable;
   p->sz = sz;
   p->trapframe->elr_el1 = elf.entry;  // initial program counter = ulib.c:start()
   p->trapframe->sp_el0 = sp; // initial stack pointer
-  proc_freepagetable(oldpagetable, oldsz);
+  // proc_freepagetable(oldpagetable, oldsz);
 
   return argc; // this ends up in a0, the first argument to main(argc, argv)
 
@@ -158,7 +159,8 @@ loadseg(pagetable_t pagetable, uint64 va, struct inode *ip, uint offset, uint sz
   uint64 pa;
 
   for(i = 0; i < sz; i += PGSIZE){
-    pa = walkaddr(pagetable, va + i);
+    pa = P2V(walkaddr(pagetable, va + i));
+    // printf("walkaddr pa = %lx", (uint64)pa);
     if(pa == 0)
       panic("loadseg: address should exist");
     if(sz - i < PGSIZE)

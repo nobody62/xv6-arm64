@@ -5,6 +5,11 @@
 // #include "proc.h"
 #include "arm64.h"
 #include "defs.h"
+#include "fs.h"
+#include "spinlock.h"
+#include "sleeplock.h"
+#include "buf.h"
+#include "proc.h"
 
 volatile static int started = 0;
 
@@ -16,40 +21,26 @@ main()
     // uartinit();
     consoleinit();
     printfinit();
-    printf("xv6 kernel is booting...\n");
-    // printf("Booting...\n");
+    printf("\n");
+    printf("xv6 kernel is booting\n");
+    printf("\n");
     kinit();         // physical page allocator
     kvminit();
     kvminithart();   // turn on paging
     procinit();
     trapinit();
     trapinithart();
+    gicv2_init();
+    gicv2_inithart();
+    timerinithart();
+    intr_on();
+    binit();
+    iinit();
+    virtio_disk_init();
     userinit();
     printf("Finish!\n");
     // while(1);
-    // early_puts("main!\n");
-    // return;
-    // while(1);
-    // panic("Finish!\n");
-    // uartinit();
-    // consoleinit();
-    // printfinit();
-    // printf("\n");
-    // printf("xv6 kernel is booting\n");
-    // printf("\n");
-    // kinit();         // physical page allocator
-    // kvminit();       // create kernel page table
-    // kvminithart();   // turn on paging
-    // procinit();      // process table
-    // trapinit();      // trap vectors
-    // trapinithart();  // install kernel trap vector
-    // plicinit();      // set up interrupt controller
-    // plicinithart();  // ask PLIC for device interrupts
-    // binit();         // buffer cache
-    // iinit();         // inode table
     // fileinit();      // file table
-    // virtio_disk_init(); // emulated hard disk
-    // userinit();      // first user process
     // __sync_synchronize();
     // started = 1;
   } else {
@@ -62,6 +53,6 @@ main()
     // trapinithart();   // install kernel trap vector
     // plicinithart();   // ask PLIC for device interrupts
   }
-
+  printf("ok!\n");
   scheduler();        
 }
