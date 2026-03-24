@@ -31,27 +31,15 @@
 // interrupts, e.g. by printf and to echo input
 // characters.
 //
-// void
-// consputc(int c)
-// {
-//   if(c == BACKSPACE){
-//     // if the user typed backspace, overwrite with a space.
-//     uartputc_sync('\b'); uartputc_sync(' '); uartputc_sync('\b');
-//   } else {
-//     uartputc_sync(c);
-//   }
-// }
-
 void
 consputc(int c)
 {
-  // 简单的换行转换：xv6 习惯将 \n 扩展为 \r\n 适配某些串口终端
-  if(c == '\n'){
-    uartputc_sync('\r');
-    // early_putc('\r');
+  if(c == BACKSPACE){
+    // if the user typed backspace, overwrite with a space.
+    uartputc_sync('\b'); uartputc_sync(' '); uartputc_sync('\b');
+  } else {
+    uartputc_sync(c);
   }
-  uartputc_sync(c);
-  // early_putc(c);
 }
 
 struct {
@@ -206,6 +194,6 @@ consoleinit(void)
 
   // connect read and write system calls
   // to consoleread and consolewrite.
-  // devsw[CONSOLE].read = consoleread;
-  // devsw[CONSOLE].write = consolewrite;
+  devsw[CONSOLE].read = (int (*)(int,  uint64,  int))P2V(consoleread);
+  devsw[CONSOLE].write = (int (*)(int,  uint64,  int))P2V(consolewrite);
 }

@@ -34,6 +34,7 @@ kexec(char *path, char **argv)
   struct proghdr ph;
   pagetable_t pagetable = 0;
   struct proc *p = myproc();
+  // uint64 oldsz = p->sz;
 
   begin_op();
 
@@ -52,8 +53,8 @@ kexec(char *path, char **argv)
   if(elf.magic != ELF_MAGIC)
     goto bad;
 
-  // if((pagetable = proc_pagetable(p)) == 0)
-  if((pagetable = p->pagetable) == 0)
+  if((pagetable = proc_pagetable(p)) == 0)
+  // if((pagetable = p->pagetable) == 0)
     goto bad;
 
   // Load program into memory.
@@ -80,7 +81,7 @@ kexec(char *path, char **argv)
   ip = 0;
 
   p = myproc();
-  // uint64 oldsz = p->sz;
+  uint64 oldsz = p->sz;
 
   // Allocate some pages at the next page boundary.
   // Make the first inaccessible as a stack guard.
@@ -129,12 +130,14 @@ kexec(char *path, char **argv)
   safestrcpy(p->name, last, sizeof(p->name));
     
   // Commit to the user image.
-  // oldpagetable = p->pagetable;
-  // p->pagetable = pagetable;
+  pagetable_t oldpagetable = p->pagetable;
+  p->pagetable = pagetable;
   p->sz = sz;
   p->trapframe->elr_el1 = elf.entry;  // initial program counter = ulib.c:start()
   p->trapframe->sp_el0 = sp; // initial stack pointer
-  // proc_freepagetable(oldpagetable, oldsz);
+  w_ttbr0_el1(V2P((uint64)p->pagetable));
+  // printf("oldpagetable: %lx, oldsz:%lx\n", (uint64)oldpagetable, oldsz);
+  proc_freepagetable(oldpagetable, oldsz);
 
   return argc; // this ends up in a0, the first argument to main(argc, argv)
 

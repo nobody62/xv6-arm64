@@ -117,6 +117,7 @@ proc_pagetable(struct proc *p)
 void
 proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
+  // printf("proc_freepagetable: %lx\n", (uint64)pagetable);
   uvmfree(pagetable, sz);
 }
 
@@ -209,7 +210,7 @@ userinit(void)
   // strncpy(p->name, "initproc", sizeof(p->name));
 
   // printf("Proc[%d] : %s : Pagetable : %p\n", p->pid, p->name, p->pagetable);
-  // p->cwd = namei("/");
+  p->cwd = namei("/");
   // p->cwd = 0;
   p->state = RUNNABLE;
 
@@ -292,19 +293,13 @@ forkret(void)
     // We can invoke kexec() now that file system is initialized.
     // Put the return value (argc) of kexec into a0.
     // p->trapframe->x0 = kexec("/init", (char *[]){ "/init", 0 });
-    p->trapframe->x0 = kexec("/test", (char *[]){ "/test", 0 });
-    // p->trapframe->x0 = 0;
+    p->trapframe->x0 = kexec("/init", (char *[]){ "/init", 0 });
     if (p->trapframe->x0 == -1) {
       panic("exec");
     }
   }
 
   usertrapret((uint64)p->trapframe);
-  // return to user space, mimicing usertrap()'s return.
-  // prepare_return();
-  // uint64 satp = MAKE_SATP(p->pagetable);
-  // uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
-  // ((void (*)(uint64))trampoline_userret)(satp);
 }
 
 // Grow or shrink user memory by n bytes.
@@ -357,12 +352,13 @@ kfork(void)
 
   // Cause fork to return 0 in the child.
   np->trapframe->x0 = 0;
+  // np->trapframe
 
   // increment reference counts on open file descriptors.
-  // for(i = 0; i < NOFILE; i++)
-  //   if(p->ofile[i])
-  //     np->ofile[i] = filedup(p->ofile[i]);
-  // np->cwd = idup(p->cwd);
+  for(int i = 0; i < NOFILE; i++)
+    if(p->ofile[i])
+      np->ofile[i] = filedup(p->ofile[i]);
+  np->cwd = idup(p->cwd);
 
   safestrcpy(np->name, p->name, sizeof(p->name));
 
@@ -408,17 +404,17 @@ kexit(int status)
     panic("init exiting");
 
   // Close all open files.
-  // for(int fd = 0; fd < NOFILE; fd++){
-  //   if(p->ofile[fd]){
-  //     struct file *f = p->ofile[fd];
-  //     fileclose(f);
-  //     p->ofile[fd] = 0;
-  //   }
-  // }
+  for(int fd = 0; fd < NOFILE; fd++){
+    if(p->ofile[fd]){
+      struct file *f = p->ofile[fd];
+      fileclose(f);
+      p->ofile[fd] = 0;
+    }
+  }
 
-  // begin_op();
-  // iput(p->cwd);
-  // end_op();
+  begin_op();
+  iput(p->cwd);
+  end_op();
   p->cwd = 0;
 
   acquire(&wait_lock);
@@ -437,6 +433,7 @@ kexit(int status)
   release(&wait_lock);
 
   // Jump into the scheduler, never to return.
+  // printf("proc[%d] exiting...", p->pid);
   sched();
   panic("zombie exit");
 }
@@ -516,6 +513,7 @@ sched(void)
     panic("sched interruptible");
 
   intena = mycpu()->intena;
+  w_ttbr0_el1(V2P((uint64)p->pagetable));
   swtch(&p->context, &mycpu()->context);
   mycpu()->intena = intena;
 }

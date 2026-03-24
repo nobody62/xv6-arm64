@@ -1,8 +1,6 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-// #include "riscv.h"
-// #include "proc.h"
 #include "arm64.h"
 #include "defs.h"
 #include "fs.h"
@@ -37,12 +35,12 @@ main()
     binit();
     iinit();
     virtio_disk_init();
-    userinit();
-    printf("Finish!\n");
     // while(1);
-    // fileinit();      // file table
-    // __sync_synchronize();
-    // started = 1;
+    fileinit();      // file table
+    userinit();
+    __sync_synchronize();
+    printf("Finish!\n");
+    started = 1;
   } else {
     while(started == 0)
       ;
@@ -53,6 +51,5 @@ main()
     // trapinithart();   // install kernel trap vector
     // plicinithart();   // ask PLIC for device interrupts
   }
-  printf("ok!\n");
   scheduler();        
 }

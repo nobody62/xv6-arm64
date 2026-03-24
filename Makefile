@@ -26,7 +26,12 @@ OBJS = \
   $K/bio.o \
   $K/log.o \
   $K/fs.o \
-  $K/exec.o
+  $K/exec.o \
+  $K/file.o \
+  $K/syscall.o \
+  $K/sysfile.o \
+  $K/sysproc.o \
+  $K/pipe.o
 
 TOOLPREFIX = aarch64-linux-gnu-
 
@@ -76,13 +81,18 @@ $K/initcode: $K/initcode.o_raw
 $K/initcode.o: $K/initcode
 	cd $K && $(OBJCOPY) -I binary -O elf64-littleaarch64 -B aarch64 initcode initcode.o
 
-# ULIB = $U/printf.o
+ULIB = $U/ulib.o $U/usys.o $U/printf.o $U/umalloc.o
 
-# _%: %.o $(ULIB) $U/user.ld
-_%: %.o $U/user.ld
+_%: %.o $(ULIB) $U/user.ld
+# _%: %.o $U/user.ld
 	$(LD) $(LDFLAGS) -T $U/user.ld -o $@ $< $(ULIB)
 	$(OBJDUMP) -S $@ > $*.asm
 	$(OBJDUMP) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*.sym
+$U/usys.S : $U/usys.pl
+	perl $U/usys.pl > $U/usys.S
+
+$U/usys.o : $U/usys.S
+	$(CC) $(CFLAGS) -c -o $U/usys.o $U/usys.S
 
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
@@ -91,7 +101,26 @@ _%: %.o $U/user.ld
 .PRECIOUS: %.o
 
 UPROGS=\
+				$U/_init \
+				$U/_sh \
 				$U/_test \
+				$U/_ls \
+				$U/_cat \
+				$U/_dorphan \
+				$U/_echo \
+				$U/_forktest \
+				$U/_forphan \
+				$U/_grep \
+				$U/_grind \
+				$U/_kill \
+				$U/_ln \
+				$U/_logstress \
+				$U/_mkdir \
+				$U/_rm \
+				$U/_stressfs \
+				$U/_wc \
+				$U/_zombie
+
 
 mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs mkfs/mkfs.c

@@ -61,6 +61,12 @@ r_elr_el1()
   return x;
 }
 
+static inline void
+w_esr_el1(uint64 x)
+{
+  asm volatile("msr esr_el1, %0" : : "r" (x));
+}
+
 static inline uint64
 r_esr_el1()
 {
@@ -95,6 +101,10 @@ intr_on()
 static inline void 
 w_ttbr0_el1(uint64 x) {
   asm volatile("msr ttbr0_el1, %0" : : "r" (x));
+  asm volatile("dsb sy");
+  asm volatile("tlbi vmalle1is");
+  asm volatile("dsb sy");
+  asm volatile("isb");
 }
 
 static inline void 

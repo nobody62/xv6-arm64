@@ -35,14 +35,12 @@ freerange(void *pa_start, void *pa_end)
 {
   char *p;
   p = (char*)PGROUNDUP((uint64)pa_start);
-  int i = 0;
+  // int i = 0;
   for(; p + PGSIZE <= (char*)pa_end; p += PGSIZE){
-    ++i;
-    if(i % 10000 == 0){
-      
-      // early_puts("!\n");
-      printf("%d pages free!\n", i);
-    }
+    // ++i;
+    // if(i % 10000 == 0){
+    //   printf("%d pages free!\n", i);
+    // }
     kfree(p);
   }
     
@@ -118,8 +116,11 @@ kvfree(void *va)
 {
   struct run *r;
 
-  if(((uint64)va % PGSIZE) != 0 || (uint64)va < (uint64)end || (uint64)va >= PHYSTOP_VA)
+  if(((uint64)va % PGSIZE) != 0 || (uint64)va < (uint64)end || (uint64)va >= PHYSTOP_VA){
+    printf("va: %p\n", va);
     panic("kvfree");
+  }
+    
 
   // Fill with junk to catch dangling refs.
   memset(va, 1, PGSIZE);
