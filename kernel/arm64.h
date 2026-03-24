@@ -129,20 +129,47 @@ isb()
 }
 
 // 获取计数器频率 (每秒多少个 tick)
-static inline uint64 r_cntfrq_el0() {
+static inline uint64 
+r_cntfrq_el0() {
   uint64 x;
   asm volatile("mrs %0, cntfrq_el0" : "=r" (x));
   return x;
 }
 
 // 设置定时器比较值 (什么时候触发中断)
-static inline void w_cntp_tval_el0(uint64 x) {
+static inline void 
+w_cntp_tval_el0(uint64 x) {
   asm volatile("msr cntp_tval_el0, %0" : : "r" (x));
 }
 
 // 控制寄存器 (启用/屏蔽/状态)
-static inline void w_cntp_ctl_el0(uint64 x) {
+static inline void 
+w_cntp_ctl_el0(uint64 x) {
   asm volatile("msr cntp_ctl_el0, %0" : : "r" (x));
+}
+
+// SMP
+#define PSCI_0_2_FN64_BASE           0xc4000000
+#define PSCI_0_2_FN64_CPU_ON         (PSCI_0_2_FN64_BASE + 3)
+
+static inline void
+psci_cpu_on(uint64 cpu_id, uint64 entry, uint64 context)
+{
+  // ARM64 使用寄存器传递参数给 HVC/SMC 调用：
+  // X0: 功能号
+  // X1: 目标 CPU 编号
+  // X2: 启动地址 (物理地址)
+  // X3: 参数
+  asm volatile(
+    "mov x0, %0\n"
+    "mov x1, %1\n"
+    "mov x2, %2\n"
+    "mov x3, %3\n"
+    "hvc #0\n"
+    :
+    : "r" (PSCI_0_2_FN64_CPU_ON), "r" (cpu_id), "r" (entry), "r" (context)
+    : "x0", "x1", "x2", "x3"
+  );
 }
 
 typedef uint64 pte_t;

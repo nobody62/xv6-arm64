@@ -64,7 +64,7 @@ usertrap(struct trapframe* trapframe)
       printf("spsr = 0x%lx\n", spsr);
       panic("syscall: not from user mode");
     }
-    if(killed(p))
+    if(p && killed(p))
       kexit(-1);
     // intr_on();
     syscall();
@@ -76,14 +76,18 @@ usertrap(struct trapframe* trapframe)
     printf("            ELR=0x%lx SPSR=0x%lx\n", r_elr_el1(), r_spsr_el1());
     printf("x30: %lx\n", trapframe->x30);
     // panic("usertrap");
-    setkilled(p);
+    if(p)
+      setkilled(p);
   }
 
-  // if(killed(p));
-  //   printf("killed:%d\n", p->pid);
-    // kexit(-1);
-  // if(which_dev == 2)
-  //   yield();
+  if((spsr & 0xF) == 0){
+    if(p && killed(p))
+      kexit(-1);
+    if(which_dev == 2){
+      // printf("===== yield =====\n");
+      yield();
+    }
+  }
   return 0;
 }
 

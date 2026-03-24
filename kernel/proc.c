@@ -247,6 +247,7 @@ scheduler(void)
         // Switch to chosen process.  It is the process's job
         // to release its lock and then reacquire it
         // before jumping back to us.
+        // printf("scheduler: CPU[%d]\n", cpuid());
         p->state = RUNNING;
         c->proc = p;
 

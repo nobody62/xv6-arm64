@@ -205,8 +205,8 @@ kvminit(void)
 void
 kvminithart()
 {
-  w_ttbr1_el1((uint64)kernel_pagetable);
-  w_ttbr0_el1((uint64)kernel_pagetable); // Identity mapping 期间仍需 TTBR0
+  w_ttbr1_el1(V2P((uint64)kernel_pagetable));
+  w_ttbr0_el1(V2P((uint64)kernel_pagetable)); // Identity mapping 期间仍需 TTBR0
   w_tcr_el1(0x00190019ULL);
   // w_mair_el1(0xFF00);
 
@@ -242,7 +242,6 @@ kvminithart()
     "ret                      \n\t"
     : : "r" (KERN_OFFSET)
   );
-  // printf("ok4!\n");
 }
 
 // create an empty user page table.

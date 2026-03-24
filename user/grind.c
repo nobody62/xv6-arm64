@@ -10,7 +10,7 @@
 #include "kernel/fcntl.h"
 #include "kernel/syscall.h"
 #include "kernel/memlayout.h"
-#include "kernel/riscv.h"
+#include "kernel/arm64.h"
 
 // from FreeBSD.
 int

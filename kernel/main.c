@@ -10,6 +10,7 @@
 #include "proc.h"
 
 volatile static int started = 0;
+extern char _entry[];
 
 // start() jumps here in supervisor mode on all CPUs.
 void
@@ -31,25 +32,31 @@ main()
     gicv2_init();
     gicv2_inithart();
     timerinithart();
-    intr_on();
+    // intr_on();
     binit();
     iinit();
     virtio_disk_init();
     // while(1);
     fileinit();      // file table
     userinit();
+    
+    for(int i = 1; i < NCPU; i++){
+        // V2P(_entry) 获取入口点的物理地址
+        psci_cpu_on(i, V2P((uint64)_entry), 0); 
+    }
+
     __sync_synchronize();
-    printf("Finish!\n");
+    // printf("Finish!\n");
     started = 1;
   } else {
+    kvminithart();    // turn on paging
     while(started == 0)
       ;
-    return;
-    // __sync_synchronize();
-    // printf("hart %d starting\n", cpuid());
-    // kvminithart();    // turn on paging
-    // trapinithart();   // install kernel trap vector
-    // plicinithart();   // ask PLIC for device interrupts
+    printf("hart %d starting\n", cpuid());
+    __sync_synchronize();
+    trapinithart();   // install kernel trap vector
+    gicv2_inithart();
+    timerinithart();
   }
   scheduler();        
 }

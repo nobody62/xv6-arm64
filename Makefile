@@ -19,7 +19,6 @@ OBJS = \
   $K/trap.o \
   $K/swtch.o \
   $K/vector.o \
-  $K/initcode.o \
   $K/timer.o \
   $K/gicv2.o \
   $K/virtio_disk.o \
@@ -68,18 +67,6 @@ $K/kernel: $(OBJS) $K/kernel.ld
 
 $K/%.o: $K/%.S
 	$(CC) -march=armv8-a -g -c -o $@ $<
-
-# 1. 直接编译成 .o（包含机器码，但也有 ELF 头）
-$K/initcode.o_raw: $K/initcode.S
-	$(CC) -march=armv8-a -c $K/initcode.S -o $K/initcode.o_raw
-
-# 2. 绕过 ld，直接用 objcopy 把 .text 段（那12字节）抠出来
-$K/initcode: $K/initcode.o_raw
-	$(OBJCOPY) -S -O binary -j .text $K/initcode.o_raw $K/initcode
-
-# 3. 包装回内核可见的 .o
-$K/initcode.o: $K/initcode
-	cd $K && $(OBJCOPY) -I binary -O elf64-littleaarch64 -B aarch64 initcode initcode.o
 
 ULIB = $U/ulib.o $U/usys.o $U/printf.o $U/umalloc.o
 
@@ -148,7 +135,7 @@ ifndef CPUS
 CPUS := 1
 endif
 
-QEMUOPTS = -machine virt -cpu cortex-a57 -machine type=virt -nographic -smp 1 -m 128M -kernel $K/kernel
+QEMUOPTS = -machine virt -cpu cortex-a57 -machine type=virt -nographic -smp $(CPUS) -m 128M -kernel $K/kernel
 QEMUOPTS += -global virtio-mmio.force-legacy=false
 QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
